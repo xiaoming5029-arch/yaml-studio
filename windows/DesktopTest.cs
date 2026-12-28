@@ -28,6 +28,7 @@ internal static class DesktopTest
                 await WaitFor(window, "document.querySelector('#indent').textContent === '4 空格' && document.querySelector('.indent-guide') !== null");
                 await window.View.ExecuteScriptAsync("document.querySelector('nav button[data-mode=split]').click()");
                 await WaitFor(window, "document.querySelector('#structure').offsetWidth > 0 && document.querySelector('#source').offsetWidth > 0");
+                await CheckFontSize(window, file);
                 await window.View.ExecuteScriptAsync(@"
                     document.querySelector('.row.number [title=编辑值]').click();
                     document.querySelector('#entry').value='9090';
@@ -48,6 +49,25 @@ internal static class DesktopTest
         window.Dispose();
         File.Delete(file);
         return exit;
+    }
+
+    static async Task CheckFontSize(Studio window, string file)
+    {
+        const string font = "getComputedStyle(document.querySelector('.cm-scroller'))";
+        await WaitFor(window, font + ".fontFamily.startsWith('Consolas')");
+        await window.View.ExecuteScriptAsync(@"
+            window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true}));
+            document.querySelector('.cm-content').dispatchEvent(
+                new WheelEvent('wheel',{ctrlKey:true,deltaY:-120,cancelable:true,bubbles:true}));");
+        await WaitFor(window, font + ".fontSize === '16px' && getComputedStyle(document.querySelector('.row .label')).fontSize === '16px'");
+        using (var reopened = new Studio(file) { Opacity = 0, ShowInTaskbar = false })
+        {
+            reopened.Show();
+            await WaitFor(reopened, "document.querySelector('#name')?.textContent.startsWith('中文') && " + font + ".fontSize === '16px'");
+            await reopened.View.ExecuteScriptAsync("window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true}))");
+            await WaitFor(reopened, font + ".fontSize === '15px'");
+        }
+        Console.WriteLine("PASS: Consolas, Ctrl+wheel, synchronized font sizes, reopening a file and Ctrl+0 reset");
     }
 
     static async Task WaitFor(Studio window, string condition)

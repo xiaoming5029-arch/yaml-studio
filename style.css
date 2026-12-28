@@ -1,7 +1,7 @@
 @font-face{font-family:Jet;src:url(FONT_URL) format("woff2");font-display:swap}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-:root{--mono:Jet,Consolas,"Microsoft YaHei",monospace}
+:root{--mono:Consolas,Jet,"Microsoft YaHei",monospace}
 body{
   color-scheme:light;--bg:#f2f5f6;--panel:#fff;--fg:#202b36;--text:#475665;--muted:#697786;
   --border:#dce3e7;--rule:#e7ecef;--hover:#f2f6f7;--soft:#f7f9fa;
@@ -74,13 +74,13 @@ section{display:flex;flex-direction:column;min-width:0;min-height:0;background:v
 .bar button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
 #format{font-size:13px;gap:5px}
 #editor{min-height:0;flex:1}
-.cm-editor{height:100%;font-size:14.5px}
+.cm-editor{height:100%;font-size:var(--code-size)}
 .cm-editor.cm-focused{outline:0}
 .cm-editor .cm-scroller{font-family:var(--mono);line-height:1.77}
 .cm-editor .cm-content{padding:15px 0 50px;caret-color:var(--accent)}
 .cm-editor .cm-line{padding:0 14px 0 10px}
 .cm-editor .cm-gutters{background:var(--panel);color:var(--muted);border:0}
-.cm-editor .cm-lineNumbers .cm-gutterElement{padding:0 8px 0 16px;min-width:44px;font-size:12.5px}
+.cm-editor .cm-lineNumbers .cm-gutterElement{padding:0 8px 0 16px;min-width:44px;font-size:max(11px,.86em)}
 .cm-editor .cm-foldGutter .cm-gutterElement{padding:0 4px;font-family:Arial,sans-serif;color:var(--muted)}
 .cm-editor .cm-activeLine,.cm-editor .cm-activeLineGutter{background:var(--line)}
 .cm-editor .cm-activeLineGutter{color:var(--accent)}
@@ -105,13 +105,13 @@ section{display:flex;flex-direction:column;min-width:0;min-height:0;background:v
 kbd{font:12px/18px var(--mono);border:1px solid var(--border);padding:0 5px;background:var(--panel);border-radius:4px}
 #tree{overflow:auto;min-height:0;flex:1;padding:2px 12px 18px;scroll-padding:12px}
 #tree,.cm-scroller{scrollbar-width:thin;scrollbar-color:var(--border) transparent}
-.row{height:35px;border-radius:7px;padding:0 6px 0 2px;min-width:175px}
+.row{height:max(35px,calc(var(--code-size) * 1.6 + 8px));border-radius:7px;padding:0 6px 0 2px;min-width:175px}
 .row:hover,.row:focus-within{background:var(--hover)}
 .row.selected{background:var(--tint)}
 .row .tool,.spacer{width:26px;height:26px;padding:0;flex:none;color:var(--muted)}
 .tool svg{width:15px;height:15px;stroke-width:2}
 .row .tool:hover:not(:disabled){background:var(--panel);color:var(--accent)}
-.row .label{min-width:0;flex:1;gap:0;justify-content:flex-start;text-align:left;font:13.5px var(--mono);padding:0}
+.row .label{min-width:0;flex:1;gap:0;justify-content:flex-start;text-align:left;font:var(--code-size) var(--mono);padding:0;height:100%}
 .row .label:hover:not(:disabled){background:transparent}
 .label~.tool{opacity:0}
 .row:hover .tool,.row:focus-within .tool{opacity:1}
@@ -130,9 +130,9 @@ kbd{font:12px/18px var(--mono);border:1px solid var(--border);padding:0 5px;back
 .map .key,.list .key{font-weight:bold}
 .colon{color:var(--muted);margin-right:9px}
 .value{color:var(--type)}
-.boolean .value{background:color-mix(in srgb,var(--type) 9%,transparent);border-radius:5px;font-size:12.5px;padding:1px 6px}
+.boolean .value{background:color-mix(in srgb,var(--type) 9%,transparent);border-radius:5px;font-size:.93em;padding:1px 6px}
 .count{margin-left:9px;color:var(--muted);background:var(--hover);border:1px solid var(--rule);
- min-width:21px;padding:0 5px;font:11.5px/17px var(--mono);border-radius:6px;text-align:center}
+ min-width:21px;padding:0 5px;font:max(11px,.8em)/1.4 var(--mono);border-radius:6px;text-align:center}
 .empty{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;color:var(--muted);height:80%}
 .empty>svg{width:36px;height:36px;opacity:.65}
 footer{gap:16px;padding:0 26px;font-size:12px;color:var(--text);font-variant-numeric:tabular-nums}
@@ -192,7 +192,6 @@ h3{font-size:17px;margin:0 0 16px}
   header .actions button{height:33px;padding:0 6px}
   .logo{width:30px;height:30px;border-radius:9px}
   #file{font-size:12px;padding-right:0;gap:3px}
-  .cm-editor{font-size:13.5px}
   .cm-editor .cm-lineNumbers .cm-gutterElement{min-width:31px;padding:0 4px}
   .cm-editor .cm-line{padding-left:4px}
   footer{gap:6px;padding:0 9px;font-size:11px}

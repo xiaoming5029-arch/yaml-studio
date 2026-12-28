@@ -19,6 +19,8 @@ const narrow = matchMedia('(max-width: 760px)')
 const wrapping = new Compartment(), spacing = new Compartment()
 let filename, original, eol, bom, result, pending, toastTimer
 let indent = 2, wrap = false, preferredMode = 'source'
+const defaultSize = 15
+let fontSize = defaultSize
 
 const syntax = HighlightStyle.define([
   {tag:tags.propertyName, color:'var(--key)'},
@@ -252,6 +254,22 @@ function theme(dark) {
   $('theme').setAttribute('aria-label',$('theme').title)
 }
 
+function applyFontSize(size) {
+  fontSize = Math.min(36, Math.max(10, size))
+  document.body.style.setProperty('--code-size', fontSize + 'px')
+  editor.requestMeasure()
+}
+
+function changeFontSize(size) {
+  applyFontSize(size)
+  toast('字号 ' + fontSize + ' px · Ctrl+0 恢复默认')
+  if (desktop) desktop.postMessage({action:'fontSize', size:fontSize})
+  else {
+    try { localStorage.setItem('yamlStudio.fontSize', fontSize) }
+    catch { toast('当前浏览器无法保存字号，本次调整仍然有效') }
+  }
+}
+
 function resize(percent) {
   const limit = Math.min(49, 35000 / document.querySelector('main').clientWidth)
   const width = Math.max(limit, Math.min(100-limit, percent))
@@ -334,11 +352,18 @@ window.addEventListener('drop',e => {
   $('drop').hidden = true
   if (!dialog.open) open(e.dataTransfer.files[0])
 },true)
+window.addEventListener('wheel', e => {
+  if (!e.ctrlKey || !e.deltaY) return
+  e.preventDefault()
+  e.stopPropagation()
+  changeFontSize(fontSize - Math.sign(e.deltaY))
+}, {capture:true, passive:false})
 window.addEventListener('keydown', e => {
   if (dialog.open) return
   const mod = e.ctrlKey || e.metaKey
   const key = e.key.toLowerCase()
-  if (mod && key === 's') save(e.shiftKey)
+  if (mod && key === '0') changeFontSize(defaultSize)
+  else if (mod && key === 's') save(e.shiftKey)
   else if (mod && key === 'o') $('open').click()
   else if (e.altKey && e.shiftKey && key === 'f') format()
   else if (mod && key === 'f' && document.body.dataset.mode !== 'tree' && e.target !== $('query')) openSearchPanel(editor)
@@ -356,6 +381,7 @@ function setupDesktop() {
   $('saveAs').onclick = () => save(true)
   $('associate').onclick = () => desktop.postMessage({action:'associate'})
   desktop.addEventListener('message', ({data}) => {
+    if (data.action === 'fontSize') return applyFontSize(data.size)
     if (data.action === 'load') {
       load(data.text, data.name, data.path)
       editor.focus()
@@ -373,6 +399,11 @@ function setupDesktop() {
   desktop.postMessage({action:'ready'})
 }
 
+if (!desktop) {
+  try { fontSize = Number(localStorage.getItem('yamlStudio.fontSize')) || defaultSize }
+  catch { /* Local HTML files may have storage disabled. */ }
+}
+applyFontSize(fontSize)
 theme(false)
 mode(preferredMode)
 resize(52)

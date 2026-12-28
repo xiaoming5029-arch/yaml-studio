@@ -4,11 +4,13 @@ using System.IO;
 using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 internal sealed class Studio : Form
 {
+    const string Preferences = @"HKEY_CURRENT_USER\Software\YamlStudio";
     const string Filter = "YAML 文件 (*.yaml;*.yml)|*.yaml;*.yml|所有文件 (*.*)|*.*";
     static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
     readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
@@ -41,6 +43,7 @@ internal sealed class Studio : Form
             var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Data, "WebView"));
             await View.EnsureCoreWebView2Async(env);
             var core = View.CoreWebView2;
+            core.Settings.IsZoomControlEnabled = false;
             core.Settings.AreBrowserAcceleratorKeysEnabled = false;
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
@@ -68,6 +71,7 @@ internal sealed class Studio : Form
         public string action { get; set; }
         public string name { get; set; }
         public string text { get; set; }
+        public int size { get; set; }
     }
 
     void Receive(object sender, CoreWebView2WebMessageReceivedEventArgs args)
@@ -81,7 +85,12 @@ internal sealed class Studio : Form
             {
                 switch (message.action)
                 {
-                    case "ready": if (initialFile != null) LoadFile(initialFile); break;
+                    case "ready":
+                        var size = Registry.GetValue(Preferences, "FontSize", null);
+                        if (size is int) Send(new { action = "fontSize", size });
+                        if (initialFile != null) LoadFile(initialFile);
+                        break;
+                    case "fontSize": Registry.SetValue(Preferences, "FontSize", message.size); break;
                     case "drop": LoadFile(drop); break;
                     case "open":
                         using (var dialog = new OpenFileDialog { Filter = Filter })

@@ -28,6 +28,7 @@ Windows 版需要 Windows 10/11 x64、.NET Framework 4.8 和 [Microsoft Edge Web
 
 | 操作 | 用法 |
 | --- | --- |
+| 调整字号 | Ctrl + 鼠标滚轮同步调整源码和树形视图，Ctrl+0 恢复默认的 15 px |
 | 搜索键或值 | 右侧搜索框，点结果跳到源码 |
 | 快速改值 | 双击树中的单行值，或点铅笔图标。文本按 YAML 语法填写 |
 | 缩进 | 打开时推断 2 或 4 空格，点击底栏切换。竖线提示层级，缩进中的 Tab 会标红 |
@@ -36,6 +37,8 @@ Windows 版需要 Windows 10/11 x64、.NET Framework 4.8 和 [Microsoft Edge Web
 | 定位语法错误 | 点击底部提示，跳转到出错位置 |
 | 查找替换 | Ctrl+F |
 | 打开 / 另存为 | Ctrl+O / Ctrl+Shift+S |
+
+源码和树形视图优先使用 Consolas，缺少时回退到内嵌的 JetBrains Mono。Windows 安装版和便携版共用当前用户的字号设置，重新打开文件时自动恢复。离线 HTML 版使用浏览器的本地存储单独记忆字号。
 
 <details>
 <summary>深色模式预览</summary>
