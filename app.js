@@ -18,7 +18,7 @@ const dialog = document.querySelector('dialog')
 const narrow = matchMedia('(max-width: 760px)')
 const wrapping = new Compartment(), spacing = new Compartment()
 let filename, original, eol, bom, result, pending, toastTimer
-let indent = 2, wrap = false, preferredMode = 'split'
+let indent = 2, wrap = false, preferredMode = 'source'
 
 const syntax = HighlightStyle.define([
   {tag:tags.propertyName, color:'var(--key)'},
@@ -374,7 +374,7 @@ function setupDesktop() {
 }
 
 theme(false)
-mode('split')
+mode(preferredMode)
 resize(52)
 load(sample, 'application.yaml')
 if (desktop) setupDesktop()

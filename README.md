@@ -3,7 +3,7 @@
 [![Windows build](https://github.com/xiaoming5029-arch/yaml-studio/actions/workflows/windows.yml/badge.svg)](https://github.com/xiaoming5029-arch/yaml-studio/actions/workflows/windows.yml)
 [![License](https://img.shields.io/badge/license-MIT-087d66)](LICENSE)
 
-一款本地运行的中文 YAML 编辑器。左侧编辑源码，右侧通过树形视图查找、定位和修改配置。文件内容仅在本机处理。
+一款本地运行的中文 YAML 编辑器。启动时默认显示源码。点击顶部的「分栏」可对照源码和树形结构，选择「树形」可单独查看和修改配置。文件内容仅在本机处理。
 
 **[下载 Windows 安装版](https://github.com/xiaoming5029-arch/yaml-studio/releases/latest/download/YamlStudio-Setup.exe)** · [Windows 便携版](https://github.com/xiaoming5029-arch/yaml-studio/releases/latest/download/YamlStudio.exe) · [离线 HTML 版](https://github.com/xiaoming5029-arch/yaml-studio/releases/latest/download/YamlStudio.html) · [版本和校验值](https://github.com/xiaoming5029-arch/yaml-studio/releases/latest)
 

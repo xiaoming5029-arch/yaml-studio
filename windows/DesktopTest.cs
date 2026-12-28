@@ -24,7 +24,10 @@ internal static class DesktopTest
             try
             {
                 await WaitFor(window, "document.querySelector('#name')?.textContent.startsWith('中文')");
+                await WaitFor(window, "document.querySelector('#source').offsetWidth > 0 && document.querySelector('#structure').offsetWidth === 0");
                 await WaitFor(window, "document.querySelector('#indent').textContent === '4 空格' && document.querySelector('.indent-guide') !== null");
+                await window.View.ExecuteScriptAsync("document.querySelector('nav button[data-mode=split]').click()");
+                await WaitFor(window, "document.querySelector('#structure').offsetWidth > 0 && document.querySelector('#source').offsetWidth > 0");
                 await window.View.ExecuteScriptAsync(@"
                     document.querySelector('.row.number [title=编辑值]').click();
                     document.querySelector('#entry').value='9090';
@@ -35,7 +38,7 @@ internal static class DesktopTest
                 await WaitFor(window, "document.querySelector('#toast').textContent.startsWith('已保存')");
                 var saved = Encoding.UTF8.GetString(File.ReadAllBytes(file));
                 if (saved != "\uFEFF# 测试\r\nserver:\r\n  port: 9090 # keep\r\n") throw new Exception("Unexpected content: " + saved);
-                Console.WriteLine("PASS: Windows open, indentation guides, tree edit, formatting, Ctrl+S, UTF-8 BOM and CRLF");
+                Console.WriteLine("PASS: Windows source view on open, split view, indentation guides, tree edit, formatting, Ctrl+S, UTF-8 BOM and CRLF");
                 exit = 0;
             }
             catch (Exception ex) { Console.Error.WriteLine(ex); }
