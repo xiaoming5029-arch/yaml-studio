@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>YAML Studio</title>
+  <style>/* styles */</style>
+</head>
+<body>
+  <!-- symbols -->
+  <header>
+    <div class="identity">
+      <div class="brand"><span class="logo">@stack-2</span><b>YAML Studio</b></div>
+      <i></i>
+      <button id="file" popovertarget="files" title="文件菜单">
+        @file-code<span id="name"></span><span id="dirty" hidden></span>@chevron-down
+      </button>
+      <div id="files" popover>
+        <button id="new">@file-plus 新建文件</button>
+        <button id="rename">@pencil 重命名</button>
+        <button id="saveAs" hidden>@device-floppy 另存为</button>
+        <button id="associate" hidden>@file-settings 设置文件关联</button>
+        <button id="example">@file-text 打开示例</button>
+      </div>
+    </div>
+    <nav aria-label="显示模式">
+      <button data-mode="source" title="仅显示源码">@code<span>源码</span></button>
+      <button data-mode="split" title="左右分栏">@layout-columns<span>分栏</span></button>
+      <button data-mode="tree" title="仅显示树形视图">@list-tree<span>树形</span></button>
+    </nav>
+    <div class="actions">
+      <button id="theme" title="切换深色主题">@moon</button>
+      <i></i>
+      <button id="open" class="outline" title="打开本地文件 (Ctrl+O)">@folder-open<span>打开</span></button>
+      <button id="save" class="primary" title="下载 YAML 副本 (Ctrl+S)">@download<span>下载</span></button>
+      <input id="upload" type="file" accept=".yaml,.yml,.txt,.json" hidden>
+    </div>
+  </header>
+  <main>
+    <section id="source">
+      <div class="bar">
+        <h2>@code YAML 源码</h2>
+        <button id="undo" title="撤销 (Ctrl+Z)">@arrow-back-up</button>
+        <button id="redo" title="重做 (Ctrl+Shift+Z)">@arrow-forward-up</button>
+        <i></i>
+        <button id="find" title="查找与替换 (Ctrl+F)">@search</button>
+        <button id="wrap" title="自动换行">@text-wrap</button>
+        <button id="copy" title="复制全部源码">@copy</button>
+        <i></i>
+        <button id="format" title="格式化 YAML (Shift+Alt+F)">@wand<span>格式化</span></button>
+      </div>
+      <div id="editor"></div>
+      <button id="problem" hidden></button>
+    </section>
+    <div id="handle" role="separator" aria-label="拖动调整分栏宽度" aria-orientation="vertical" tabindex="0"></div>
+    <section id="structure">
+      <div class="bar">
+        <h2>@list-tree 树形视图</h2>
+        <button id="expand" title="全部展开">@arrows-vertical</button>
+        <button id="collapse" title="全部折叠">@fold</button>
+      </div>
+      <label class="filter">@search<input id="query" type="search" placeholder="搜索键或值…" aria-label="搜索键或值"><kbd>/</kbd></label>
+      <div id="tree"></div>
+    </section>
+  </main>
+  <footer>
+    <button id="status"></button><i></i><span id="stats"></span>
+    <span class="space"></span>
+    <span id="position"></span><i></i>
+    <button id="indent" title="切换编辑与格式化的缩进宽度">2 空格</button>
+    <span class="encoding">UTF-8</span><span id="linebreak"></span>
+    <i></i><span id="local" title="文件仅在本地处理，关闭页面后不保留内容">@shield-check 本地处理</span>
+  </footer>
+  <dialog>
+    <form>
+      <h3></h3>
+      <label id="hint" for="entry"></label>
+      <input id="entry" autocomplete="off" spellcheck="false">
+      <textarea id="manual" readonly hidden rows="7"></textarea>
+      <div id="feedback" role="alert"></div>
+      <div class="actions">
+        <button class="outline" type="button" id="cancel">取消</button>
+        <button class="primary" type="submit">确定</button>
+      </div>
+    </form>
+  </dialog>
+  <div role="status" id="toast" hidden></div>
+  <div id="drop" hidden>@folder-open 松开以打开文件</div>
+  <script>/* app */</script>
+</body>
+</html>

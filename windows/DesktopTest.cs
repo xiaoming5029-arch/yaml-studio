@@ -1,0 +1,61 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+internal static class DesktopTest
+{
+    [STAThread]
+    static int Main()
+    {
+        Program.Prepare();
+        return Run();
+    }
+
+    static int Run()
+    {
+        string file = Path.GetFullPath(@".build\中文 config " + Guid.NewGuid() + ".yml");
+        File.WriteAllText(file, "# 测试\r\nserver:\r\n    port: 8080 # keep\r\n", new UTF8Encoding(true));
+        var window = new Studio(file) { Opacity = 0, ShowInTaskbar = false };
+        int exit = 1;
+        window.Shown += async delegate
+        {
+            try
+            {
+                await WaitFor(window, "document.querySelector('#name')?.textContent.startsWith('中文')");
+                await WaitFor(window, "document.querySelector('#indent').textContent === '4 空格' && document.querySelector('.indent-guide') !== null");
+                await window.View.ExecuteScriptAsync(@"
+                    document.querySelector('.row.number [title=编辑值]').click();
+                    document.querySelector('#entry').value='9090';
+                    document.querySelector('dialog form').requestSubmit();
+                    document.querySelector('#indent').click();
+                    window.dispatchEvent(new KeyboardEvent('keydown',{key:'f',shiftKey:true,altKey:true}));
+                    window.dispatchEvent(new KeyboardEvent('keydown',{key:'s',ctrlKey:true}));");
+                await WaitFor(window, "document.querySelector('#toast').textContent.startsWith('已保存')");
+                var saved = Encoding.UTF8.GetString(File.ReadAllBytes(file));
+                if (saved != "\uFEFF# 测试\r\nserver:\r\n  port: 9090 # keep\r\n") throw new Exception("Unexpected content: " + saved);
+                Console.WriteLine("PASS: Windows open, indentation guides, tree edit, formatting, Ctrl+S, UTF-8 BOM and CRLF");
+                exit = 0;
+            }
+            catch (Exception ex) { Console.Error.WriteLine(ex); }
+            finally { Application.ExitThread(); }
+        };
+        Application.Run(window);
+        window.Dispose();
+        File.Delete(file);
+        return exit;
+    }
+
+    static async Task WaitFor(Studio window, string condition)
+    {
+        for (int i = 0; i < 150; ++i)
+        {
+            await Task.Delay(100);
+            if (window.View.CoreWebView2 != null && await window.View.ExecuteScriptAsync(condition) == "true") return;
+        }
+        string state = window.View.CoreWebView2 == null ? "WebView not initialized"
+            : await window.View.ExecuteScriptAsync("[location.protocol,document.title,document.body?.innerText.slice(0,250)]");
+        throw new TimeoutException("Timed out: " + condition + " / " + state);
+    }
+}
