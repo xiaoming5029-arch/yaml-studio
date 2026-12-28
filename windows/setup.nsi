@@ -12,7 +12,7 @@ ManifestDPIAware true
 !define URL "https://github.com/xiaoming5029-arch/yaml-studio"
 
 Name "YAML Studio"
-OutFile "..\dist\Setup.exe"
+OutFile "..\dist\YamlStudio-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\YamlStudio"
 InstallDirRegKey HKCU "${ARP}" "InstallLocation"
 BrandingText "YAML Studio ${VERSION}  ·  Windows x64"

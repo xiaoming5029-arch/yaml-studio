@@ -10,7 +10,7 @@ $command = 'HKCU:\Software\Classes\YamlStudio.Document\shell\open\command'
 $exe = Join-Path $folder 'YamlStudio.exe'
 
 # NSIS requires the unquoted destination to be the final argument.
-$install = Start-Process -FilePath 'dist\Setup.exe' -ArgumentList "/S /D=$folder" -PassThru -Wait
+$install = Start-Process -FilePath 'dist\YamlStudio-Setup.exe' -ArgumentList "/S /D=$folder" -PassThru -Wait
 if ($install.ExitCode) { throw "Installer returned $($install.ExitCode)" }
 $record = Get-ItemProperty -LiteralPath $entry
 if ($record.DisplayName -ne 'YAML Studio' -or $record.DisplayVersion -ne $version -or
