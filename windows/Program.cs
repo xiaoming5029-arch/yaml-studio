@@ -9,7 +9,6 @@ using Microsoft.Web.WebView2.Core;
 
 [assembly: AssemblyTitle("YAML Studio")]
 [assembly: AssemblyProduct("YAML Studio")]
-[assembly: AssemblyVersion("1.0.0.0")]
 
 internal static class Program
 {
@@ -21,9 +20,10 @@ internal static class Program
     {
         try
         {
-            if (args.Length == 1 && args[0] == "--register")
+            if (args.Length == 1 && (args[0] == "--register" || args[0] == "--unregister"))
             {
-                Association.Register();
+                if (args[0] == "--register") Association.Register();
+                else Association.Unregister();
                 return 0;
             }
             Prepare();
@@ -81,28 +81,51 @@ internal static class Program
 internal static class Association
 {
     const string ProgId = "YamlStudio.Document";
+    const string Classes = @"Software\Classes\";
+    const string Caps = @"Software\YamlStudio\Capabilities";
+    const string Registered = @"Software\RegisteredApplications";
+    const string CommandKey = Classes + ProgId + @"\shell\open\command";
+    static readonly string Command = "\"" + Application.ExecutablePath + "\" \"%1\"";
+    static readonly string[] Extensions = { ".yaml", ".yml" };
 
     [DllImport("shell32.dll")]
     static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
 
     internal static void Register()
     {
-        string exe = Application.ExecutablePath;
-        const string classes = @"Software\Classes\";
-        const string caps = @"Software\YamlStudio\Capabilities";
         var user = Registry.CurrentUser;
-        user.CreateSubKey(classes + ProgId).SetValue("", "YAML Studio");
-        user.CreateSubKey(classes + ProgId + @"\DefaultIcon").SetValue("", "\"" + exe + "\",0");
-        user.CreateSubKey(classes + ProgId + @"\shell\open\command").SetValue("", "\"" + exe + "\" \"%1\"");
-        user.CreateSubKey(caps).SetValue("ApplicationName", "YAML Studio");
-        user.CreateSubKey(caps).SetValue("ApplicationDescription", "本地 YAML 编辑器和树形查看器");
-        user.CreateSubKey(@"Software\RegisteredApplications").SetValue("YAML Studio", caps);
-        foreach (var ext in new[] { ".yaml", ".yml" })
+        user.CreateSubKey(Classes + ProgId).SetValue("", "YAML Studio");
+        user.CreateSubKey(Classes + ProgId + @"\DefaultIcon").SetValue("", "\"" + Application.ExecutablePath + "\",0");
+        user.CreateSubKey(CommandKey).SetValue("", Command);
+        user.CreateSubKey(Caps).SetValue("ApplicationName", "YAML Studio");
+        user.CreateSubKey(Caps).SetValue("ApplicationDescription", "本地 YAML 编辑器和树形查看器");
+        user.CreateSubKey(Registered).SetValue("YAML Studio", Caps);
+        foreach (var ext in Extensions)
         {
-            user.CreateSubKey(caps + @"\FileAssociations").SetValue(ext, ProgId);
-            user.CreateSubKey(classes + ext + @"\OpenWithProgids").SetValue(ProgId, new byte[0], RegistryValueKind.None);
-            user.CreateSubKey(classes + ext).SetValue("", ProgId);
+            user.CreateSubKey(Caps + @"\FileAssociations").SetValue(ext, ProgId);
+            user.CreateSubKey(Classes + ext + @"\OpenWithProgids").SetValue(ProgId, new byte[0], RegistryValueKind.None);
         }
+        SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    internal static void Unregister()
+    {
+        var user = Registry.CurrentUser;
+        // A portable copy may have taken over the registration.
+        using (var command = user.OpenSubKey(CommandKey))
+            if (command == null || !Command.Equals(command.GetValue("") as string, StringComparison.OrdinalIgnoreCase)) return;
+        foreach (var ext in Extensions)
+        {
+            using (var choices = user.OpenSubKey(Classes + ext + @"\OpenWithProgids", true))
+                if (choices != null) choices.DeleteValue(ProgId, false);
+            // Version 1.0 also wrote the legacy default value.
+            using (var key = user.OpenSubKey(Classes + ext, true))
+                if (key != null && ProgId.Equals(key.GetValue(""))) key.DeleteValue("");
+        }
+        using (var registered = user.OpenSubKey(Registered, true))
+            if (registered != null) registered.DeleteValue("YAML Studio", false);
+        user.DeleteSubKeyTree(Caps, false);
+        user.DeleteSubKeyTree(Classes + ProgId, false);
         SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
     }
 

@@ -22,12 +22,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - name: Build Windows x64 and test the desktop editor
-        run: ./windows/build.ps1 -Test
+      - name: Install NSIS if needed
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis --yes --no-progress
+          }
+      - name: Build portable EXE and Setup.exe and test the desktop editor
+        run: ./windows/build.ps1 -Test -Installer
+      - name: Verify installation, shortcuts and uninstall on the Windows runner
+        run: ./windows/test-setup.ps1
       - name: Generate checksums
         run: |
           Copy-Item 'YAML Studio.html' dist/YamlStudio.html
-          Get-FileHash dist/YamlStudio.exe,dist/YamlStudio.html | ForEach-Object {
+          Get-FileHash dist/Setup.exe,dist/YamlStudio.exe,dist/YamlStudio.html | ForEach-Object {
             "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)"
           } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v6
@@ -51,6 +58,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" YamlStudio.exe YamlStudio.html SHA256SUMS.txt \
+          gh release create "$GITHUB_REF_NAME" Setup.exe YamlStudio.exe YamlStudio.html SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "YAML Studio $GITHUB_REF_NAME" \
-            --notes "Windows x64 用户下载 YamlStudio.exe，支持 Ctrl+S 保存原文件。浏览器离线版 YamlStudio.html 保存为下载副本。"
+            --notes "Windows x64 安装版请下载 Setup.exe，便携版请下载 YamlStudio.exe。两个版本均支持 Ctrl+S 原路径保存。浏览器离线版 YamlStudio.html 下载副本。"

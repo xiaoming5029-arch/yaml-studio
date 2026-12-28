@@ -5,15 +5,22 @@
 
 一款本地运行的中文 YAML 编辑器。左侧编辑源码，右侧通过树形视图查找、定位和修改配置。文件内容仅在本机处理。
 
-**[下载 Windows x64 版](https://github.com/xiaoming5029-arch/yaml-studio/releases/latest/download/YamlStudio.exe)** · [离线 HTML 版](https://github.com/xiaoming5029-arch/yaml-studio/releases/latest/download/YamlStudio.html) · [版本和校验值](https://github.com/xiaoming5029-arch/yaml-studio/releases/latest)
+**[下载 Windows 安装版](https://github.com/xiaoming5029-arch/yaml-studio/releases/latest/download/Setup.exe)** · [Windows 便携版](https://github.com/xiaoming5029-arch/yaml-studio/releases/latest/download/YamlStudio.exe) · [离线 HTML 版](https://github.com/xiaoming5029-arch/yaml-studio/releases/latest/download/YamlStudio.html) · [版本和校验值](https://github.com/xiaoming5029-arch/yaml-studio/releases/latest)
 
 ![源码和树形视图联动](preview.png)
 
+## 安装与卸载
+
+Windows 版需要 Windows 10/11 x64、.NET Framework 4.8 和 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
+
+- **安装版** 运行 `Setup.exe`，可选择安装目录和桌面快捷方式。默认安装到当前用户的 `%LOCALAPPDATA%\Programs\YamlStudio`，并创建开始菜单快捷方式。升级前请先保存并关闭应用，沿用原目录安装。
+- **便携版** 把 `YamlStudio.exe` 放在固定目录后直接运行。它不会创建卸载项。两个 Windows 版本都将 WebView2 运行数据存放在 `%LOCALAPPDATA%\YamlStudio`。
+- **卸载** 从控制面板的「程序和功能」或 Windows「已安装的应用」中卸载 YAML Studio。卸载程序移除程序文件、快捷方式和本安装注册的打开方式，保留用户文件和共享运行数据。
+
 ## 打开和保存
 
-1. 把 `YamlStudio.exe` 放在固定目录后运行。需要 Windows 10/11 x64、.NET Framework 4.8 和 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
-2. 点击左上角文件名，选择「设置文件关联」，在系统设置中将 `.yaml` 和 `.yml` 都指定给 YAML Studio。也可以右键文件，选择「打开方式」并设为「始终」。
-3. 双击 YAML 文件，或将它拖入窗口。按 **Ctrl+S** 保存到原路径，新文件和内置示例会先弹出另存为窗口。
+1. 如需双击打开文件，点击左上角文件名，选择「设置文件关联」，在系统设置中将 `.yaml` 和 `.yml` 都指定给 YAML Studio。也可以右键文件，选择「打开方式」并设为「始终」。
+2. 双击 YAML 文件，或将它拖入窗口。按 **Ctrl+S** 保存到原路径，新文件和内置示例会先弹出另存为窗口。
 
 支持 UTF-8 文件，保留 UTF-8 BOM 和 LF 或 CRLF 换行风格。请避免在多个窗口同时编辑同一个文件，最后保存的内容会覆盖之前的修改。浏览器版只下载副本。
 
@@ -48,7 +55,9 @@ npm test
 
 构建脚本从 NuGet 下载固定版本的 WebView2 SDK 并校验 SHA-256，使用系统 .NET Framework 编译器生成 `dist/YamlStudio.exe`。桌面测试使用临时文件，覆盖打开、树形编辑、格式化和原路径保存。单独运行 `npm run build` 生成离线版 `YAML Studio.html`。
 
-GitHub Actions 在推送分支、提交 PR 和手动运行时构建并测试 Windows 版本。推送 `v*` 标签时，工作流还会发布包含 EXE、HTML 和 SHA256SUMS.txt 的 GitHub Release。
+如需生成安装包，请先将 NSIS 3 安装到默认目录，再执行 `./windows/build.ps1 -Installer`，输出文件为 `dist/Setup.exe` 和 `dist/YamlStudio.exe`。
+
+GitHub Actions 在推送分支、提交 PR 和手动运行时构建并测试两个 Windows 版本。安装和卸载测试仅在 GitHub 托管的 Windows 运行器上执行。发布新版本时先更新 `package.json` 和锁文件，再推送与版本号一致的标签，例如 `v1.1.0`。测试通过后，工作流自动发布安装版、便携版、离线 HTML 和 SHA256SUMS.txt。
 
 ## 许可
 
