@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 internal static class DesktopTest
@@ -26,6 +27,7 @@ internal static class DesktopTest
                 await WaitFor(window, "document.querySelector('#name')?.textContent.startsWith('中文')");
                 await WaitFor(window, "document.querySelector('#source').offsetWidth > 0 && document.querySelector('#structure').offsetWidth === 0");
                 await WaitFor(window, "document.querySelector('#indent').textContent === '4 空格' && document.querySelector('.indent-guide') !== null");
+                await CheckSelection(window);
                 await window.View.ExecuteScriptAsync("document.querySelector('nav button[data-mode=split]').click()");
                 await WaitFor(window, "document.querySelector('#structure').offsetWidth > 0 && document.querySelector('#source').offsetWidth > 0");
                 await CheckFontSize(window, file);
@@ -49,6 +51,40 @@ internal static class DesktopTest
         window.Dispose();
         File.Delete(file);
         return exit;
+    }
+
+    static async Task CheckSelection(Studio window)
+    {
+        var json = new JavaScriptSerializer();
+        var points = json.Deserialize<int[]>(await window.View.ExecuteScriptAsync(@"
+            (() => {
+                const line = document.querySelectorAll('.cm-line')[1];
+                const range = document.createRange();
+                range.selectNodeContents(line);
+                const rect = range.getBoundingClientRect();
+                const x = i => Math.round(rect.left + i * rect.width / line.textContent.length);
+                return [Math.round(rect.top + rect.height / 2), x(1), x(5), x(4), x(2)];
+            })()"));
+        Func<string, int, Task<string>> mouse = (type, x) =>
+            window.View.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",
+                json.Serialize(new { type, x, y = points[0], button = "left",
+                    buttons = type == "mouseReleased" ? 0 : 1, clickCount = 1 }));
+        await mouse("mousePressed", points[1]);
+        await mouse("mouseMoved", points[2]);
+        await mouse("mouseReleased", points[2]);
+        await WaitFor(window, "getSelection().toString() === 'erve' && document.querySelector('.cm-selectionBackground')?.offsetWidth > 0");
+        await mouse("mousePressed", points[3]);
+        await mouse("mouseMoved", points[4]);
+        await mouse("mouseReleased", points[4]);
+        await WaitFor(window, "getSelection().toString() === 'rv' && document.querySelector('#copy').title === '复制选中内容'");
+        Console.WriteLine("PASS: partial word drag and reverse re-selection inside the previous selection");
+
+        // Keep the developer's system clipboard untouched during local builds.
+        if (Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted") return;
+        await window.View.ExecuteScriptAsync("document.querySelector('#copy').click()");
+        await WaitFor(window, "document.querySelector('#toast').textContent.startsWith('已复制')");
+        if (Clipboard.GetText() != "rv") throw new Exception("Toolbar did not copy just the selected text");
+        Console.WriteLine("PASS: selection-only clipboard copy");
     }
 
     static async Task CheckFontSize(Studio window, string file)

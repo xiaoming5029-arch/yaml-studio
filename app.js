@@ -67,6 +67,7 @@ function load(text, name, location = '') {
       basicSetup, yaml(), syntaxHighlighting(syntax), chinese, search({top:true}),
       placeholder('粘贴 YAML，或把文件拖到这里'),
       EditorView.contentAttributes.of({'aria-label':'YAML 源码', spellcheck:'false'}),
+      EditorView.domEventHandlers({mousedown: startSelection}),
       keymap.of([indentWithTab]),
       guides, spacing.of(indentation(indentWidth(text))),
       wrapping.of(wrap ? EditorView.lineWrapping : []),
@@ -86,11 +87,26 @@ function load(text, name, location = '') {
   updateName()
 }
 
+function startSelection(event, view) {
+  if (event.button !== 0 || event.detail !== 1 || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return
+  const {main} = view.state.selection
+  if (main.empty) return
+  // Collapse before CodeMirror interprets dragging inside the selection as a text move.
+  const pos = view.posAtCoords({x:event.clientX, y:event.clientY})
+  if (pos !== null && pos >= main.from && pos <= main.to) view.dispatch({selection:{anchor:pos}})
+}
+
 function cursor() {
   const { doc, selection } = editor.state
   const pos = selection.main.head, line = doc.lineAt(pos)
-  $('position').textContent = '行 ' + line.number + '，列 ' + (pos - line.from + 1)
-  if (!pending) tree.highlight(pos, editor.hasFocus)
+  const length = selection.ranges.reduce((n,r) => n + r.to - r.from, 0)
+  const title = length ? '复制选中内容' : '复制全部源码'
+  if ($('copy').title !== title) {
+    $('copy').title = title
+    $('copy').setAttribute('aria-label', title)
+  }
+  $('position').textContent = length ? '已选 ' + length + ' 个字符' : '行 ' + line.number + '，列 ' + (pos - line.from + 1)
+  if (!pending && !length && document.body.dataset.mode !== 'source') tree.highlight(pos, editor.hasFocus)
 }
 
 function refresh(reset = false) {
@@ -179,6 +195,7 @@ function toast(text) {
 }
 
 async function copy(text) {
+  if (desktop && text) return desktop.postMessage({action:'copy', text})
   try {
     await navigator.clipboard.writeText(text)
     toast('已复制到剪贴板')
@@ -245,6 +262,7 @@ function mode(value) {
     tab.setAttribute('aria-pressed',tab.dataset.mode === current)
   }
   editor.requestMeasure()
+  cursor()
 }
 
 function theme(dark) {
@@ -297,7 +315,12 @@ $('cancel').onclick = () => dialog.close()
 $('undo').onclick = () => undo(editor)
 $('redo').onclick = () => redo(editor)
 $('find').onclick = () => openSearchPanel(editor)
-$('copy').onclick = () => copy(editor.state.doc.toString())
+$('copy').onmousedown = event => event.preventDefault()
+$('copy').onclick = () => {
+  const { doc, selection } = editor.state
+  const ranges = selection.ranges.filter(range => !range.empty)
+  copy(ranges.length ? ranges.map(r => doc.sliceString(r.from, r.to, eol)).join(eol) : doc.sliceString(0, doc.length, eol))
+}
 $('format').onclick = format
 $('wrap').onclick = () => {
   wrap = !wrap
@@ -382,6 +405,7 @@ function setupDesktop() {
   $('associate').onclick = () => desktop.postMessage({action:'associate'})
   desktop.addEventListener('message', ({data}) => {
     if (data.action === 'fontSize') return applyFontSize(data.size)
+    if (data.action === 'copied') return toast('已复制到剪贴板')
     if (data.action === 'load') {
       load(data.text, data.name, data.path)
       editor.focus()

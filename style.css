@@ -5,7 +5,7 @@
 body{
   color-scheme:light;--bg:#f2f5f6;--panel:#fff;--fg:#202b36;--text:#475665;--muted:#697786;
   --border:#dce3e7;--rule:#e7ecef;--hover:#f2f6f7;--soft:#f7f9fa;
-  --accent:#087d66;--tint:#e5f6f0;--line:#edf9f5;--selection:#c3eadf;
+  --accent:#087d66;--tint:#e5f6f0;--line:#edf9f5;--selection:#abd7ff;
   --key:#3158a5;--number:#b45b10;--string:#087b61;--bool:#8350b5;--comment:#778796;
   --error:#b33e38;--warning:#9a530c;--shadow:0 2px 4px #20384e05,0 1px 2px #20384e03;
   background:var(--bg);color:var(--fg);margin:0;height:100dvh;
@@ -16,7 +16,7 @@ body{
 body.dark{
   color-scheme:dark;--bg:#10161d;--panel:#18212a;--fg:#ebf2f6;--text:#c6d0db;--muted:#98aabb;
   --border:#303e49;--rule:#2a3742;--hover:#24323e;--soft:#1d2833;
-  --accent:#61d5ba;--tint:#183f3b;--line:#1d3437;--selection:#285953;
+  --accent:#61d5ba;--tint:#183f3b;--line:#1d3437;--selection:#345b86;
   --key:#98bbff;--number:#ffb570;--string:#6cdbb8;--bool:#cca3ff;--comment:#889cae;
   --error:#ff9388;--warning:#ffca92;
 }
@@ -82,10 +82,11 @@ section{display:flex;flex-direction:column;min-width:0;min-height:0;background:v
 .cm-editor .cm-gutters{background:var(--panel);color:var(--muted);border:0}
 .cm-editor .cm-lineNumbers .cm-gutterElement{padding:0 8px 0 16px;min-width:44px;font-size:max(11px,.86em)}
 .cm-editor .cm-foldGutter .cm-gutterElement{padding:0 4px;font-family:Arial,sans-serif;color:var(--muted)}
-.cm-editor .cm-activeLine,.cm-editor .cm-activeLineGutter{background:var(--line)}
-.cm-editor .cm-activeLineGutter{color:var(--accent)}
+/* CodeMirror paints the selection behind the active line. */
+#editor .cm-activeLine{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.cm-editor .cm-activeLineGutter{background:var(--line);color:var(--accent)}
 .cm-editor .cm-cursor{border-color:var(--accent);border-width:2px}
-.cm-editor .cm-selectionBackground,.cm-editor.cm-focused .cm-selectionBackground{background:var(--selection)}
+#editor .cm-selectionBackground{background:var(--selection)}
 .cm-editor .cm-panels,.cm-editor .cm-tooltip,.cm-editor .cm-foldPlaceholder{background:var(--soft);color:var(--fg);border-color:var(--border)}
 .cm-editor .cm-panel.cm-search{font:13px/2 "Segoe UI","Microsoft YaHei",sans-serif;padding:8px 24px 8px 12px}
 .cm-editor .cm-button,.cm-editor .cm-textfield{background:var(--panel);color:var(--fg);border:1px solid var(--border);border-radius:5px;height:28px;text-transform:none}

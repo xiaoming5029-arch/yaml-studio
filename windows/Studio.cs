@@ -45,7 +45,19 @@ internal sealed class Studio : Form
             var core = View.CoreWebView2;
             core.Settings.IsZoomControlEnabled = false;
             core.Settings.AreBrowserAcceleratorKeysEnabled = false;
-            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.ContextMenuRequested += (s, args) =>
+            {
+                var items = args.MenuItems;
+                for (int i = items.Count - 1; i >= 0; --i)
+                {
+                    switch (items[i].Name)
+                    {
+                        case "undo": case "redo": case "cut": case "copy": case "paste": case "selectAll": break;
+                        default: items.RemoveAt(i); break;
+                    }
+                }
+                args.Handled = items.Count == 0;
+            };
             core.Settings.IsStatusBarEnabled = false;
             core.DocumentTitleChanged += delegate { Text = core.DocumentTitle; };
             core.WebMessageReceived += Receive;
@@ -91,6 +103,10 @@ internal sealed class Studio : Form
                         if (initialFile != null) LoadFile(initialFile);
                         break;
                     case "fontSize": Registry.SetValue(Preferences, "FontSize", message.size); break;
+                    case "copy":
+                        Clipboard.SetText(message.text);
+                        Send(new { action = "copied" });
+                        break;
                     case "drop": LoadFile(drop); break;
                     case "open":
                         using (var dialog = new OpenFileDialog { Filter = Filter })
