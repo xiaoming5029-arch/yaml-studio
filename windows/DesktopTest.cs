@@ -31,6 +31,7 @@ internal static class DesktopTest
                 await window.View.ExecuteScriptAsync("document.querySelector('nav button[data-mode=split]').click()");
                 await WaitFor(window, "document.querySelector('#structure').offsetWidth > 0 && document.querySelector('#source').offsetWidth > 0");
                 await CheckFontSize(window, file);
+                await CheckFolding(window);
                 await window.View.ExecuteScriptAsync(@"
                     document.querySelector('.row.number [title=编辑值]').click();
                     document.querySelector('#entry').value='9090';
@@ -51,6 +52,29 @@ internal static class DesktopTest
         window.Dispose();
         File.Delete(file);
         return exit;
+    }
+
+    static async Task CheckFolding(Studio window)
+    {
+        await WaitFor(window, "document.querySelector('.cm-foldGutter span[title=折叠行]') != null");
+        const string clickArrow = @"(() => {
+            const arrow = [...document.querySelectorAll('.cm-foldGutter span')].find(el => getComputedStyle(el).visibility === 'visible');
+            const rect = arrow.getBoundingClientRect();
+            arrow.dispatchEvent(new MouseEvent('click', {bubbles:true, clientX:rect.left + rect.width/2, clientY:rect.top + rect.height/2}));
+        })()";
+        await window.View.ExecuteScriptAsync(clickArrow);
+        await WaitFor(window, "document.querySelector('.cm-foldPlaceholder') != null");
+        await window.View.ExecuteScriptAsync(clickArrow);
+        await WaitFor(window, "document.querySelector('.cm-foldPlaceholder') === null");
+        await window.View.ExecuteScriptAsync("document.querySelector('.row.number .label').click()");
+        const string synced = "document.querySelector('.row.number.selected') != null && document.querySelector('.cm-activeLine')?.textContent.includes('port:')";
+        await WaitFor(window, synced);
+        const string toggle = "document.querySelector('.row.map [aria-expanded]').click()";
+        await window.View.ExecuteScriptAsync(toggle);
+        await WaitFor(window, "document.querySelector('.row.map.selected .count')?.textContent === '1' && !document.querySelector('.row.number')");
+        await window.View.ExecuteScriptAsync(toggle);
+        await WaitFor(window, synced + " && !document.querySelector('.count')");
+        Console.WriteLine("PASS: source folding, tree counts and synchronized selection after reopening a branch");
     }
 
     static async Task CheckSelection(Studio window)

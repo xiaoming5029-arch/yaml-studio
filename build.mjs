@@ -11,8 +11,11 @@ const symbols = [...icons].map(id => {
   const svg = read('node_modules/@tabler/icons/icons/outline/' + id + '.svg')
   return '<symbol id="icon-' + id + '" viewBox="0 0 24 24">' + svg.slice(svg.indexOf('>')+1, svg.indexOf('</svg>')) + '</symbol>'
 }).join('')
-const css = read('style.css').replace('FONT_URL', 'data:font/woff2;base64,' +
-  readFileSync('node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2').toString('base64'))
+const css = read('style.css')
+  .replace('FONT_URL', 'data:font/woff2;base64,' +
+    readFileSync('node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2').toString('base64'))
+  .replace('FOLD_URL', 'data:image/svg+xml;base64,' +
+    readFileSync('node_modules/@tabler/icons/icons/outline/chevron-down.svg').toString('base64'))
 const bundle = await build({
   entryPoints: ['app.js'], bundle: true, write: false, minify: true, loader: {'.yaml':'text'},
   target: 'es2022', metafile: true, legalComments: 'inline'

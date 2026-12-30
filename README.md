@@ -40,7 +40,11 @@ Windows 版需要 Windows 10/11 x64、.NET Framework 4.8 和 [Microsoft Edge Web
 | 查找替换 | Ctrl+F |
 | 打开 / 另存为 | Ctrl+O / Ctrl+Shift+S |
 
-源码和树形视图优先使用 Consolas，缺少时回退到内嵌的 JetBrains Mono。Windows 安装版和便携版共用当前用户的字号设置，重新打开文件时自动恢复。离线 HTML 版使用浏览器的本地存储单独记忆字号。
+点击行号旁的箭头可折叠或展开源码。分栏时，点击树中的字段可以定位到源码，移动光标也会高亮对应节点。树中蓝色大括号表示对象，紫色方括号表示数组，绿色和橙色分别表示字符串和数字。折叠后的数字表示直接子项数量。
+
+含有 `apiVersion` 和 `kind` 的 Kubernetes 文档以资源类型和 `metadata.name` 作为树形标题，例如 `Service demo-api`。标题不影响复制的路径和文件内容。
+
+源码和树中的值优先使用 Consolas，缺少时回退到内嵌的 JetBrains Mono。Windows 安装版和便携版共用当前用户的字号设置，重新打开文件时自动恢复。离线 HTML 版使用浏览器的本地存储单独记忆字号。
 
 <details>
 <summary>深色模式预览</summary>

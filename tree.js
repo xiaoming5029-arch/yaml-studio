@@ -26,7 +26,7 @@ function action(glyph, title, run) {
 }
 
 export function createTree(host, query, handlers) {
-  let roots = [], error, active, filter = ''
+  let roots = [], error, active, position, filter = ''
   const rows = new Map()
   const collapsed = new Set()
   const matches = new Set()
@@ -52,10 +52,11 @@ export function createTree(host, query, handlers) {
     }
     host.replaceChildren(content)
     active = null
+    if (position != null) highlight(position, false)
   }
 
   function match(item) {
-    let found = (item.label + ' ' + (item.value ?? '')).toLowerCase().includes(filter)
+    let found = (item.label + ' ' + (item.resourceName ?? item.value ?? '')).toLowerCase().includes(filter)
     for (const child of item.children ?? []) if (match(child)) found = true
     if (found) matches.add(item)
     return found
@@ -65,7 +66,9 @@ export function createTree(host, query, handlers) {
     if (filter && !matches.has(item)) return
     const expandable = !!item.children?.length
     const open = expandable && (filter || !collapsed.has(item.path))
-    const row = element('div', 'row ' + item.type)
+    const branch = element('div', expandable ? 'branch' : 'branch leaf')
+    const resource = item.resourceName != null
+    const row = element('div', 'row ' + (resource ? 'resource' : item.type))
     rows.set(item, row)
     if (expandable) {
       const toggle = action(open ? 'chevron-down' : 'chevron-right', open ? '折叠' : '展开', () => {
@@ -81,10 +84,11 @@ export function createTree(host, query, handlers) {
     const label = element('button','label')
     label.title = item.path + (item.value != null ? ' = ' + item.value : '')
     const type = element('span','kind')
-    type.append(icon(glyphs[item.type]))
+    type.append(icon(resource ? 'stack-2' : glyphs[item.type]))
     label.append(type, element('span','key',item.label))
-    if (item.children) label.append(element('span','count',item.children.length))
-    else label.append(element('span','colon',':'), element('span','value',item.value))
+    if (item.resourceName) label.append(element('span','resource-name',item.resourceName))
+    if (!item.children) label.append(element('span','colon',':'), element('span','value',item.value))
+    else if (!open) label.append(element('span','count',item.children.length))
     label.onclick = () => handlers.jump(item.children ? item.start : item.from)
     row.append(label)
     if (item.editable) {
@@ -92,15 +96,17 @@ export function createTree(host, query, handlers) {
       label.ondblclick = () => handlers.edit(item)
     }
     row.append(action('copy','复制路径', () => handlers.copy(item.path)))
-    parent.append(row)
+    parent.append(branch)
+    branch.append(row)
     if (open) {
       const group = element('div','group')
       item.children.forEach(child => appendRow(group, child))
-      parent.append(group)
+      branch.append(group)
     }
   }
 
   function highlight(pos, scroll) {
+    position = pos
     active?.classList.remove('selected')
     active = null
     for (const [item, row] of rows) {
@@ -132,6 +138,7 @@ export function createTree(host, query, handlers) {
     update(items, problem, reset) {
       roots = items
       error = problem
+      position = null
       if (reset) {
         collapsed.clear()
         query.value = ''

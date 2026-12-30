@@ -38,17 +38,26 @@ export function inspect(source) {
       message: hint ? hint + ' · ' + issue.message : issue.message
     }
   }).sort((a,b) => a.severity === b.severity ? a.from - b.from : a.severity === 'error' ? -1 : 1)
-  let roots = []
-  if (docs.length && diagnostics[0]?.severity !== 'error') {
-    const first = docs[0].contents
-    if (docs.length > 1) {
-      roots = docs.map((doc, index) => branch(doc.contents, '文档 ' + (index + 1), '$' + index, doc.range[0]))
-    } else if (first) {
-      const root = branch(first, '根节点', '$', first.range[0])
-      roots = root.children?.length ? root.children : [root]
+  const roots = diagnostics[0]?.severity === 'error' ? [] : docs.flatMap(documentRows)
+  return { docs, roots, diagnostics }
+}
+
+function documentRows(doc, index, docs) {
+  const multi = docs.length > 1
+  const node = doc.contents
+  if (!multi && !node) return []
+  const root = branch(node, multi ? '文档 ' + (index + 1) : '根节点',
+    multi ? '$' + index : '$', multi ? doc.range[0] : node.range[0])
+  if (isMap(node) && typeof node.get('apiVersion') === 'string') {
+    const kind = node.get('kind')
+    const name = doc.getIn(['metadata', 'name'])
+    if (typeof kind === 'string' && kind) {
+      root.label = kind
+      root.resourceName = typeof name === 'string' ? name : ''
+      return [root]
     }
   }
-  return { docs, roots, diagnostics }
+  return multi || !root.children?.length ? [root] : root.children
 }
 
 function branch(node, label, path, start) {

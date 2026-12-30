@@ -21,6 +21,23 @@ test('nested field edits target only the scalar, leaving anchors and comments in
     '# 测试\nservice:\n  port: &port 9090  # 端口\nalias: *port\n')
 })
 
+test('Kubernetes titles preserve paths and track edits to the resource name', () => {
+  const source = 'apiVersion: v1\nkind: Service\nmetadata:\n  name: demo-api\n'
+  const [service] = inspect(source).roots
+  assert.equal(service.label, 'Service')
+  assert.equal(service.resourceName, 'demo-api')
+  const name = service.children[2].children[0]
+  assert.equal(name.path, '$.metadata.name')
+  const {from, to, insert} = scalarEdit(source, name, 'web')
+  assert.equal(inspect(source.slice(0, from) + insert + source.slice(to)).roots[0].resourceName, 'web')
+
+  const [first, second] = inspect(source + '---\nkind: ordinary\n').roots
+  assert.equal(first.resourceName, 'demo-api')
+  assert.equal(first.children[0].path, '$0.apiVersion')
+  assert.equal(second.label, '文档 2')
+  assert.equal(second.children[0].path, '$1.kind')
+})
+
 test('an edit inside a flow collection cannot add extra items', () => {
   const source = 'hosts: [one, two]'
   const item = inspect(source).roots[0].children[1]

@@ -33,7 +33,8 @@ const syntax = HighlightStyle.define([
 const chinese = EditorState.phrases.of({
   Find:'查找', Replace:'替换', next:'下一个', previous:'上一个', all:'全选',
   'match case':'区分大小写', regexp:'正则', 'by word':'全词', replace:'替换',
-  'replace all':'全部替换', close:'关闭', 'Go to line':'跳到行', go:'前往'
+  'replace all':'全部替换', close:'关闭', 'Go to line':'跳到行', go:'前往',
+  'Fold line':'折叠行', 'Unfold line':'展开行'
 })
 const tree = createTree($('tree'), $('query'), {jump, edit, copy})
 const editor = new EditorView({parent:$('editor')})
@@ -106,7 +107,10 @@ function cursor() {
     $('copy').setAttribute('aria-label', title)
   }
   $('position').textContent = length ? '已选 ' + length + ' 个字符' : '行 ' + line.number + '，列 ' + (pos - line.from + 1)
-  if (!pending && !length && document.body.dataset.mode !== 'source') tree.highlight(pos, editor.hasFocus)
+  if (!pending && !length && document.body.dataset.mode !== 'source') {
+    const keyStart = line.from + line.text.search(/\S/)
+    tree.highlight(Math.max(pos, keyStart), editor.hasFocus)
+  }
 }
 
 function refresh(reset = false) {
