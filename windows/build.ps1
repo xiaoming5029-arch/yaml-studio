@@ -26,7 +26,7 @@ if ($LASTEXITCODE) { throw 'Icon generation failed' }
 $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 "[assembly: System.Reflection.AssemblyVersion(`"$appVersion.0`")]" | Set-Content .build/version.cs -Encoding ascii
 $options = @('/nologo','/platform:x64','/optimize+','/codepage:65001','/win32icon:.build/studio.ico',
-    '/reference:System.Web.Extensions.dll','/resource:YAML Studio.html,editor.html',
+    '/reference:System.Web.Extensions.dll',"/reference:$(Split-Path $compiler)\Microsoft.VisualBasic.dll",'/resource:foolish.html,editor.html',
     "/resource:$sdk\runtimes\win-x64\native\WebView2Loader.dll,WebView2Loader.dll",
     "/resource:$sdk\LICENSE.txt,WebView2.LICENSE.txt", "/resource:$sdk\NOTICE.txt,WebView2.NOTICE.txt",
     '.build\version.cs','windows\Program.cs','windows\Studio.cs')
@@ -34,9 +34,9 @@ foreach ($assembly in 'Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.
     $options += "/reference:$sdk\lib\net462\$assembly"
     $options += "/resource:$sdk\lib\net462\$assembly,$assembly"
 }
-& $compiler /target:winexe /out:dist\YamlStudio.exe @options
+& $compiler /target:winexe /out:dist\foolish.exe @options
 if ($LASTEXITCODE) { throw 'Desktop compilation failed' }
-Get-Item dist/YamlStudio.exe | Select-Object FullName,Length
+Get-Item dist/foolish.exe | Select-Object FullName,Length
 
 if ($Test) {
     & $compiler /target:exe /out:.build\DesktopTest.exe /main:DesktopTest @options windows\DesktopTest.cs

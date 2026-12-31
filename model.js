@@ -1,4 +1,11 @@
-import { parseAllDocuments, isMap, isSeq, isAlias, isScalar, isCollection, visit } from 'yaml'
+import { parseAllDocuments, isMap, isSeq, isAlias, visit } from 'yaml'
+
+import { parseTree, findNodeAtOffset, format, applyEdits, printParseErrorCode } from 'jsonc-parser'
+
+export function fileType(name) {
+  if (/\.ya?ml$/i.test(name)) return 'YAML'
+  return /\.json$/i.test(name) ? 'JSON' : 'TXT'
+}
 
 const messages = {
   DUPLICATE_KEY: '同一层级的键不能重复',
@@ -10,7 +17,9 @@ const messages = {
   UNRESOLVED_TAG: '无法识别此 YAML 标签'
 }
 
-export function inspect(source) {
+export function inspect(source, type = 'YAML') {
+  if (type === 'TXT') return { diagnostics: [] }
+  if (type === 'JSON') return inspectJSON(source)
   const docs = parseAllDocuments(source, {
     prettyErrors: false, intAsBigInt: true,
     // Re-serializing a parsed number can round decimals or drop leading zeros.
@@ -38,67 +47,72 @@ export function inspect(source) {
       message: hint ? hint + ' · ' + issue.message : issue.message
     }
   }).sort((a,b) => a.severity === b.severity ? a.from - b.from : a.severity === 'error' ? -1 : 1)
-  const roots = diagnostics[0]?.severity === 'error' ? [] : docs.flatMap(documentRows)
-  return { docs, roots, diagnostics }
+  return { docs, diagnostics }
 }
 
-function documentRows(doc, index, docs) {
-  const multi = docs.length > 1
-  const node = doc.contents
-  if (!multi && !node) return []
-  const root = branch(node, multi ? '文档 ' + (index + 1) : '根节点',
-    multi ? '$' + index : '$', multi ? doc.range[0] : node.range[0])
-  if (isMap(node) && typeof node.get('apiVersion') === 'string') {
-    const kind = node.get('kind')
-    const name = doc.getIn(['metadata', 'name'])
-    if (typeof kind === 'string' && kind) {
-      root.label = kind
-      root.resourceName = typeof name === 'string' ? name : ''
-      return [root]
-    }
-  }
-  return multi || !root.children?.length ? [root] : root.children
+const jsonHints = {
+  InvalidSymbol:'无效的 JSON 符号', InvalidNumberFormat:'数字格式错误',
+  PropertyNameExpected:'属性名须用双引号包裹，末尾不能有多余逗号',
+  ValueExpected:'缺少 JSON 值', ColonExpected:'属性名后需要冒号',
+  CommaExpected:'缺少逗号', CloseBraceExpected:'缺少右大括号 }',
+  CloseBracketExpected:'缺少右方括号 ]', EndOfFileExpected:'根节点后有多余内容',
+  InvalidCommentToken:'标准 JSON 不支持注释', UnexpectedEndOfString:'字符串缺少结束引号',
+  InvalidEscapeCharacter:'无效的转义字符', InvalidUnicode:'无效的 Unicode 转义'
 }
 
-function branch(node, label, path, start) {
-  const [from, to] = node?.range ?? [start, start]
-  const item = { label, path, start, from, to, end: node?.range?.[2] ?? to }
-  if (isCollection(node)) {
-    item.type = isSeq(node) ? 'list' : 'map'
-    item.children = node.items.map((child, i) => {
-      if (isMap(node)) {
-        const key = String(child.key?.value ?? child.key ?? '')
-        const part = /^[\w-]+$/.test(key) ? '.' + key : '[' + JSON.stringify(key) + ']'
-        return branch(child.value, key || '""', path + part, child.key?.range?.[0] ?? from)
-      }
-      return branch(child, '[' + i + ']', path + '[' + i + ']', child?.range?.[0] ?? from)
+function inspectJSON(source) {
+  const errors = []
+  const root = parseTree(source, errors, { disallowComments:true, allowTrailingComma:false })
+  const diagnostics = errors.map(({offset, length, error}) => ({
+    from:offset, to:offset + length, severity:'error',
+    message:jsonHints[printParseErrorCode(error)] ?? 'JSON 格式错误'
+  }))
+  return { root, diagnostics }
+}
+
+export function breadcrumbs(result, pos) {
+  if (result.diagnostics[0]?.severity === 'error') return []
+  if (result.root) return jsonPath(result.root, pos)
+  const doc = result.docs?.findLast(d => d.range[0] <= pos && pos <= d.range[2])
+  if (!doc) return []
+  const path = []
+  if (result.docs.length > 1) path.push({ label:'文档 ' + (result.docs.indexOf(doc) + 1), from:doc.range[0] })
+  let node = doc.contents
+  while (isMap(node) || isSeq(node)) {
+    const map = isMap(node)
+    const index = node.items.findIndex(child => {
+      const start = map ? child.key : child
+      const end = map ? child.value ?? child.key : child
+      return start?.range?.[0] <= pos && (pos < end?.range?.[2] || pos === end?.range?.[1])
     })
-  } else if (isAlias(node)) {
-    item.type = 'alias'
-    item.value = '*' + node.source
-  } else {
-    const value = node?.value
-    const numeric = typeof value === 'bigint' || typeof value === 'number'
-    item.type = value == null ? 'null' : numeric ? 'number' : typeof value === 'boolean' ? 'boolean' : 'string'
-    item.value = numeric ? node.source : value === '' ? '""' : String(value ?? 'null')
-    item.editable = isScalar(node) && to > from && !node.type?.startsWith('BLOCK') && !node.tag
+    if (index < 0) break
+    const item = node.items[index]
+    path.push(map ? {label:String(item.key.value ?? item.key), from:item.key.range[0]}
+      : {label:'[' + index + ']', from:item.range[0]})
+    node = map ? item.value : item
   }
-  return item
+  return path
 }
 
-export function scalarEdit(source, item, input) {
-  const text = input.trim()
-  const result = inspect(source.slice(0, item.from) + text + source.slice(item.to))
-  if (result.diagnostics[0]?.severity === 'error') throw Error(result.diagnostics[0].message)
-  // In a flow sequence, an unquoted comma would split one value into two.
-  const sameScalar = entry => entry.children ? entry.children.some(sameScalar)
-    : entry.path === item.path && entry.editable && entry.from === item.from && entry.to === item.from + text.length
-  if (!result.roots.some(sameScalar)) throw Error('请输入单个 YAML 值，含特殊字符的文本请加引号')
-  return { from: item.from, to: item.to, insert: text }
+function jsonPath(root, pos) {
+  const path = []
+  let node = findNodeAtOffset(root, pos, true)
+  while (node?.parent) {
+    const parent = node.parent
+    if (parent.type === 'array') path.push({label:'[' + parent.children.indexOf(node) + ']', from:node.offset})
+    if (node.type === 'property') path.push({label:node.children[0].value, from:node.offset})
+    node = parent
+  }
+  return path.reverse()
 }
 
-export function formatted(docs, indent) {
-  return docs.map(doc => doc.toString({ indent, lineWidth: 0 })).join('')
+export function formatted(result, indent, source) {
+  if (result.diagnostics.length) throw Error(result.diagnostics[0].message)
+  if (result.docs) return result.docs.map(doc => doc.toString({ indent, lineWidth: 0 })).join('')
+  if (!result.root) return source
+  // Edit whitespace only. Re-serializing JS numbers would lose precision and reorder numeric keys.
+  const options = {tabSize:indent, insertSpaces:true, eol:'\n', insertFinalNewline:source.endsWith('\n')}
+  return applyEdits(source, format(source, undefined, options))
 }
 
 export function indentWidth(text) {

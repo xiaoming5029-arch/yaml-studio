@@ -5,10 +5,11 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using Microsoft.VisualBasic.ApplicationServices;
 using Microsoft.Web.WebView2.Core;
 
-[assembly: AssemblyTitle("YAML Studio")]
-[assembly: AssemblyProduct("YAML Studio")]
+[assembly: AssemblyTitle("foolish")]
+[assembly: AssemblyProduct("foolish")]
 
 internal static class Program
 {
@@ -27,12 +28,12 @@ internal static class Program
                 return 0;
             }
             Prepare();
-            Application.Run(new Studio(args.Length == 0 ? null : args[0]));
+            new EditorApplication().Run(Array.ConvertAll(args, Path.GetFullPath));
             return 0;
         }
         catch (Exception e)
         {
-            MessageBox.Show(e.Message, "YAML Studio", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(e.Message, "foolish", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }
@@ -78,6 +79,25 @@ internal static class Program
     }
 }
 
+// Explorer starts a process for each double-click. Forward its paths to the existing window.
+internal sealed class EditorApplication : WindowsFormsApplicationBase
+{
+    internal EditorApplication() { IsSingleInstance = true; }
+
+    protected override void OnCreateMainForm()
+    {
+        MainForm = new Studio();
+        ((Studio)MainForm).OpenFiles(CommandLineArgs);
+    }
+
+    protected override void OnStartupNextInstance(StartupNextInstanceEventArgs e)
+    {
+        ((Studio)MainForm).OpenFiles(e.CommandLine);
+        e.BringToForeground = true;
+        base.OnStartupNextInstance(e);
+    }
+}
+
 internal static class Association
 {
     const string ProgId = "YamlStudio.Document";
@@ -86,7 +106,7 @@ internal static class Association
     const string Registered = @"Software\RegisteredApplications";
     const string CommandKey = Classes + ProgId + @"\shell\open\command";
     static readonly string Command = "\"" + Application.ExecutablePath + "\" \"%1\"";
-    static readonly string[] Extensions = { ".yaml", ".yml" };
+    static readonly string[] Extensions = { ".yaml", ".yml", ".json", ".txt" };
 
     [DllImport("shell32.dll")]
     static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
@@ -94,12 +114,16 @@ internal static class Association
     internal static void Register()
     {
         var user = Registry.CurrentUser;
-        user.CreateSubKey(Classes + ProgId).SetValue("", "YAML Studio");
+        user.CreateSubKey(Classes + ProgId).SetValue("", "foolish");
         user.CreateSubKey(Classes + ProgId + @"\DefaultIcon").SetValue("", "\"" + Application.ExecutablePath + "\",0");
         user.CreateSubKey(CommandKey).SetValue("", Command);
-        user.CreateSubKey(Caps).SetValue("ApplicationName", "YAML Studio");
-        user.CreateSubKey(Caps).SetValue("ApplicationDescription", "本地 YAML 编辑器和树形查看器");
-        user.CreateSubKey(Registered).SetValue("YAML Studio", Caps);
+        user.CreateSubKey(Caps).SetValue("ApplicationName", "foolish");
+        user.CreateSubKey(Caps).SetValue("ApplicationDescription", "本地 YAML、JSON 和纯文本多标签编辑器");
+        using (var registered = user.CreateSubKey(Registered))
+        {
+            registered.DeleteValue("YAML Studio", false);
+            registered.SetValue("foolish", Caps);
+        }
         foreach (var ext in Extensions)
         {
             user.CreateSubKey(Caps + @"\FileAssociations").SetValue(ext, ProgId);
@@ -123,7 +147,7 @@ internal static class Association
                 if (key != null && ProgId.Equals(key.GetValue(""))) key.DeleteValue("");
         }
         using (var registered = user.OpenSubKey(Registered, true))
-            if (registered != null) registered.DeleteValue("YAML Studio", false);
+            if (registered != null) registered.DeleteValue("foolish", false);
         user.DeleteSubKeyTree(Caps, false);
         user.DeleteSubKeyTree(Classes + ProgId, false);
         SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
@@ -132,6 +156,6 @@ internal static class Association
     internal static void Settings()
     {
         Register();
-        Process.Start("ms-settings:defaultapps?registeredAppUser=YAML%20Studio");
+        Process.Start("ms-settings:defaultapps?registeredAppUser=foolish");
     }
 }

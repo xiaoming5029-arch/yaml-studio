@@ -1,10 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { Resvg } from '@resvg/resvg-js'
 
-const stack = readFileSync('node_modules/@tabler/icons/icons/outline/stack-2.svg','utf8')
-  .replace('currentColor', 'white').replace('<svg','<svg x="5" y="5"')
-const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" width="34" height="34">' +
-  '<rect width="34" height="34" fill="#087d66" rx="10"/>' + stack + '</svg>'
+const avatar = readFileSync('avatar.png').toString('base64')
+const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="384" height="384">' +
+  '<image width="384" height="384" xlink:href="data:image/png;base64,' + avatar + '"/></svg>'
 const sizes = [16,24,32,48,64,128,256]
 const header = Buffer.alloc(6 + sizes.length * 16)
 header.writeUInt16LE(1, 2)

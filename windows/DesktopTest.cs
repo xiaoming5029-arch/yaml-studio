@@ -25,24 +25,19 @@ internal static class DesktopTest
             try
             {
                 await WaitFor(window, "document.querySelector('#name')?.textContent.startsWith('中文')");
-                await WaitFor(window, "document.querySelector('#source').offsetWidth > 0 && document.querySelector('#structure').offsetWidth === 0");
                 await WaitFor(window, "document.querySelector('#indent').textContent === '4 空格' && document.querySelector('.indent-guide') !== null");
                 await CheckSelection(window);
-                await window.View.ExecuteScriptAsync("document.querySelector('nav button[data-mode=split]').click()");
-                await WaitFor(window, "document.querySelector('#structure').offsetWidth > 0 && document.querySelector('#source').offsetWidth > 0");
                 await CheckFontSize(window, file);
                 await CheckFolding(window);
                 await window.View.ExecuteScriptAsync(@"
-                    document.querySelector('.row.number [title=编辑值]').click();
-                    document.querySelector('#entry').value='9090';
-                    document.querySelector('dialog form').requestSubmit();
                     document.querySelector('#indent').click();
                     window.dispatchEvent(new KeyboardEvent('keydown',{key:'f',shiftKey:true,altKey:true}));
                     window.dispatchEvent(new KeyboardEvent('keydown',{key:'s',ctrlKey:true}));");
                 await WaitFor(window, "document.querySelector('#toast').textContent.startsWith('已保存')");
                 var saved = Encoding.UTF8.GetString(File.ReadAllBytes(file));
-                if (saved != "\uFEFF# 测试\r\nserver:\r\n  port: 9090 # keep\r\n") throw new Exception("Unexpected content: " + saved);
-                Console.WriteLine("PASS: Windows source view on open, split view, indentation guides, tree edit, formatting, Ctrl+S, UTF-8 BOM and CRLF");
+                if (saved != "\uFEFF# 测试\r\nserver:\r\n  port: 8080 # keep\r\n") throw new Exception("Unexpected content: " + saved);
+                Console.WriteLine("PASS: Windows single editor, indentation guides, formatting, Ctrl+S, UTF-8 BOM and CRLF");
+                await CheckTabs(window, file);
                 exit = 0;
             }
             catch (Exception ex) { Console.Error.WriteLine(ex); }
@@ -66,15 +61,51 @@ internal static class DesktopTest
         await WaitFor(window, "document.querySelector('.cm-foldPlaceholder') != null");
         await window.View.ExecuteScriptAsync(clickArrow);
         await WaitFor(window, "document.querySelector('.cm-foldPlaceholder') === null");
-        await window.View.ExecuteScriptAsync("document.querySelector('.row.number .label').click()");
-        const string synced = "document.querySelector('.row.number.selected') != null && document.querySelector('.cm-activeLine')?.textContent.includes('port:')";
-        await WaitFor(window, synced);
-        const string toggle = "document.querySelector('.row.map [aria-expanded]').click()";
-        await window.View.ExecuteScriptAsync(toggle);
-        await WaitFor(window, "document.querySelector('.row.map.selected .count')?.textContent === '1' && !document.querySelector('.row.number')");
-        await window.View.ExecuteScriptAsync(toggle);
-        await WaitFor(window, synced + " && !document.querySelector('.count')");
-        Console.WriteLine("PASS: source folding, tree counts and synchronized selection after reopening a branch");
+        Console.WriteLine("PASS: source fold and unfold");
+    }
+
+    static async Task CheckTabs(Studio window, string yaml)
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(yaml), Guid.NewGuid().ToString())).FullName;
+        string json = Path.Combine(folder, "config.json");
+        string text = Path.Combine(folder, "notes.txt");
+        File.WriteAllText(json, "{\"id\":900719925474099312345}");
+        File.WriteAllText(text, "not: [valid");
+        window.OpenFiles(new[] { json, text });
+        await WaitFor(window, "document.querySelectorAll('.tab').length === 3 && document.querySelector('#type').textContent === 'TXT'");
+        await WaitFor(window, "document.querySelector('#format').hidden && document.querySelector('#problem').hidden && document.querySelector('#status').textContent === '纯文本'");
+        await window.View.ExecuteScriptAsync(@"
+            document.querySelector('.cm-content').focus();
+            document.execCommand('insertText', false, '测试 ');
+        ");
+        await WaitFor(window, "document.querySelector('.tab.dirty[data-type=TXT]') != null");
+        window.OpenFiles(new[] { json });
+        await WaitFor(window, "document.querySelectorAll('.tab').length === 3 && document.querySelector('#type').textContent === 'JSON' && document.title.startsWith('* ')");
+        await window.View.ExecuteScriptAsync(@"
+            document.querySelector('#format').click();
+            document.querySelector('#save').click();
+            document.querySelector('.tab[data-type=TXT] [role=tab]').click();");
+        await WaitFor(window, "document.querySelector('#toast').textContent === '已保存 config.json' && document.querySelector('#name').textContent === 'notes.txt'");
+        if (File.ReadAllText(json) != "{\n  \"id\": 900719925474099312345\n}" || File.ReadAllText(text) != "not: [valid")
+            throw new Exception("JSON formatting or tab save routing failed");
+        await window.View.ExecuteScriptAsync("document.querySelector('#save').click()");
+        await WaitFor(window, "document.querySelector('#toast').textContent === '已保存 notes.txt' && !document.querySelector('.dirty')");
+        if (File.ReadAllText(text) != "测试 not: [valid") throw new Exception("Text save failed");
+        await window.View.ExecuteScriptAsync(@"
+            document.querySelector('.tab[data-type=TXT] .close').click();
+            document.querySelector('#undo').click();");
+        await WaitFor(window, "document.querySelector('.tab.dirty[data-type=JSON]') && document.querySelector('.cm-line').textContent.includes('900719925474099312345')");
+        await window.View.ExecuteScriptAsync("document.querySelector('#redo').click()");
+        await WaitFor(window, "!document.querySelector('.dirty')");
+        if (!File.ReadAllText(yaml).Contains("port: 8080 # keep")) throw new Exception("YAML overwritten");
+        await window.View.ExecuteScriptAsync("document.querySelector('nav button').click()");
+        await WaitFor(window, "document.querySelector('#menu').matches(':popover-open')");
+        await window.View.ExecuteScriptAsync("document.querySelector('#menu button:nth-child(2)').click()");
+        await WaitFor(window, "document.querySelector('#name').textContent === '未命名.json'");
+        File.Delete(json);
+        File.Delete(text);
+        Directory.Delete(folder);
+        Console.WriteLine("PASS: multiple tabs, duplicate open, plain text, independent undo, JSON precision, native save routing and new file menu");
     }
 
     static async Task CheckSelection(Studio window)
@@ -119,7 +150,7 @@ internal static class DesktopTest
             window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true}));
             document.querySelector('.cm-content').dispatchEvent(
                 new WheelEvent('wheel',{ctrlKey:true,deltaY:-120,cancelable:true,bubbles:true}));");
-        await WaitFor(window, font + ".fontSize === '16px' && getComputedStyle(document.querySelector('.row .label')).fontSize === '16px'");
+        await WaitFor(window, font + ".fontSize === '16px'");
         using (var reopened = new Studio(file) { Opacity = 0, ShowInTaskbar = false })
         {
             reopened.Show();
@@ -127,7 +158,7 @@ internal static class DesktopTest
             await reopened.View.ExecuteScriptAsync("window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true}))");
             await WaitFor(reopened, font + ".fontSize === '15px'");
         }
-        Console.WriteLine("PASS: Consolas, Ctrl+wheel, synchronized font sizes, reopening a file and Ctrl+0 reset");
+        Console.WriteLine("PASS: Consolas, Ctrl+wheel, reopening a file and Ctrl+0 reset");
     }
 
     static async Task WaitFor(Studio window, string condition)

@@ -27,19 +27,19 @@ jobs:
           if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
             choco install nsis --yes --no-progress
           }
-      - name: Build portable EXE and YamlStudio-Setup.exe and test the desktop editor
+      - name: Build portable EXE and foolish-Setup.exe and test the desktop editor
         run: ./windows/build.ps1 -Test -Installer
       - name: Verify installation, shortcuts and uninstall on the Windows runner
         run: ./windows/test-setup.ps1
       - name: Generate checksums
         run: |
-          Copy-Item 'YAML Studio.html' dist/YamlStudio.html
-          Get-FileHash dist/YamlStudio-Setup.exe,dist/YamlStudio.exe,dist/YamlStudio.html | ForEach-Object {
+          Copy-Item 'foolish.html' dist/foolish.html
+          Get-FileHash dist/foolish-Setup.exe,dist/foolish.exe,dist/foolish.html | ForEach-Object {
             "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)"
           } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v6
         with:
-          name: yaml-studio-windows-x64
+          name: foolish-windows-x64
           path: dist/
           if-no-files-found: error
 
@@ -52,12 +52,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: yaml-studio-windows-x64
+          name: foolish-windows-x64
       - run: sha256sum --check SHA256SUMS.txt
       - name: Publish Windows and offline web builds
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" YamlStudio-Setup.exe YamlStudio.exe YamlStudio.html SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "YAML Studio $GITHUB_REF_NAME" \
-            --notes "Windows x64 安装版请下载 YamlStudio-Setup.exe，便携版请下载 YamlStudio.exe。两个版本均支持 Ctrl+S 原路径保存。浏览器离线版 YamlStudio.html 下载副本。"
+          gh release create "$GITHUB_REF_NAME" foolish-Setup.exe foolish.exe foolish.html SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "foolish $GITHUB_REF_NAME" \
+            --notes "原 YAML Studio 更名为 foolish。全新的单栏多标签编辑器支持 YAML、JSON、TXT，保留格式化、语法提示、折叠和字号记忆。Windows x64 安装版请下载 foolish-Setup.exe，便携版请下载 foolish.exe。两个版本均支持 Ctrl+S 原路径保存。浏览器离线版 foolish.html 下载副本。"

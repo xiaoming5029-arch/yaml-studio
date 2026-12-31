@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { inspect, formatted, scalarEdit, indentWidth } from './model.js'
+import { inspect, formatted, breadcrumbs, fileType, indentWidth } from './model.js'
 
 test('indentation follows the file and tab indentation is flagged', () => {
   assert.equal(indentWidth('# test\nserver:\n    port: 80'), 4)
@@ -9,47 +9,40 @@ test('indentation follows the file and tab indentation is flagged', () => {
   assert.match(inspect('a:\n\tb: 1').diagnostics[0].message, /Tab/)
 })
 
-test('nested field edits target only the scalar, leaving anchors and comments in place', () => {
-  const source = '# 测试\nservice:\n  port: &port 8080  # 端口\nalias: *port\n'
-  const { roots, diagnostics } = inspect(source)
-  assert.deepEqual(diagnostics, [])
-  const port = roots[0].children[0]
-  assert.equal(port.path, '$.service.port')
-  assert.equal(roots[1].type, 'alias')
-  const {from, to, insert} = scalarEdit(source, port, '9090')
-  assert.equal(source.slice(0, from) + insert + source.slice(to),
-    '# 测试\nservice:\n  port: &port 9090  # 端口\nalias: *port\n')
+test('YAML paths include document, array index and nested fields', () => {
+  const source = 'a: 1\n---\nspec:\n  ports:\n    - port: 80\n'
+  const path = breadcrumbs(inspect(source), source.indexOf('80'))
+  assert.deepEqual(path.map(item => item.label), ['文档 2', 'spec', 'ports', '[0]', 'port'])
+  assert.equal(path.at(-1).from, source.indexOf('port:'))
+  assert.deepEqual(breadcrumbs(inspect('# hello'), 0), [])
 })
 
-test('Kubernetes titles preserve paths and track edits to the resource name', () => {
-  const source = 'apiVersion: v1\nkind: Service\nmetadata:\n  name: demo-api\n'
-  const [service] = inspect(source).roots
-  assert.equal(service.label, 'Service')
-  assert.equal(service.resourceName, 'demo-api')
-  const name = service.children[2].children[0]
-  assert.equal(name.path, '$.metadata.name')
-  const {from, to, insert} = scalarEdit(source, name, 'web')
-  assert.equal(inspect(source.slice(0, from) + insert + source.slice(to)).roots[0].resourceName, 'web')
-
-  const [first, second] = inspect(source + '---\nkind: ordinary\n').roots
-  assert.equal(first.resourceName, 'demo-api')
-  assert.equal(first.children[0].path, '$0.apiVersion')
-  assert.equal(second.label, '文档 2')
-  assert.equal(second.children[0].path, '$1.kind')
+test('JSON formatting preserves order, exact numbers, escapes and terminal newline', () => {
+  const source = '{"9":900719925474099312345,"1":[{"x":"\\u4e00"}]}\n'
+  const json = inspect(source,'JSON')
+  assert.deepEqual(json.diagnostics, [])
+  assert.deepEqual(breadcrumbs(json, source.indexOf('4e00')).map(item => item.label), ['1', '[0]', 'x'])
+  assert.equal(formatted(json, 2, source),
+    '{\n  "9": 900719925474099312345,\n  "1": [\n    {\n      "x": "\\u4e00"\n    }\n  ]\n}\n')
 })
 
-test('an edit inside a flow collection cannot add extra items', () => {
-  const source = 'hosts: [one, two]'
-  const item = inspect(source).roots[0].children[1]
-  assert.throws(() => scalarEdit(source, item, 'two, three'), /单个/)
-  assert.equal(scalarEdit(source, item, '"a,b"').insert, '"a,b"')
+test('JSON rejects comments and trailing commas, plain text bypasses structured editing', () => {
+  for (const source of ['{"test":1,}', '// comment\n{}', '[1,]', '{a:1}', '{"x":']) {
+    const json = inspect(source, 'JSON')
+    assert.equal(json.diagnostics[0].severity, 'error')
+    assert.throws(() => formatted(json, 2, source))
+    const plain = inspect(source, 'TXT')
+    assert.deepEqual(plain.diagnostics, [])
+    assert.equal(formatted(plain, 2, source), source)
+  }
+  assert.deepEqual(['a.YML','b.yaml','c.JSON','d.txt','README'].map(fileType), ['YAML','YAML','JSON','TXT','TXT'])
 })
 
 test('formatting preserves numeric literals, comments and document boundaries', () => {
-  const { docs } = inspect('a:\n    x: 1.2345678901234567890 # keep\n---\nb: 12345678901234567890\nc: 0010\n')
-  const output = formatted(docs, 2)
+  const result = inspect('a:\n    x: 1.2345678901234567890 # keep\n---\nb: 12345678901234567890\nc: 0010\n')
+  const output = formatted(result, 2)
   assert.equal(output, 'a:\n  x: 1.2345678901234567890 # keep\n---\nb: 12345678901234567890\nc: 0010\n')
-  assert.equal(inspect(output).roots.length, 2)
+  assert.equal(inspect(output).docs.length, 2)
 })
 
 test('diagnostics point into the original document', () => {
@@ -59,11 +52,4 @@ test('diagnostics point into the original document', () => {
   assert.equal(inspect('map: {x: [1').diagnostics[0].severity, 'error')
   assert.equal(inspect('port: *missing').diagnostics[0].severity, 'error')
   assert.equal(inspect('path: !env HOME').diagnostics[0].severity, 'warning')
-})
-
-test('empty, scalar, omitted values and block strings can be viewed', () => {
-  assert.deepEqual(inspect('# comment').roots, [])
-  assert.equal(inspect('false').roots[0].type, 'boolean')
-  assert.equal(inspect('{key}').roots[0].type, 'null')
-  assert.equal(inspect('text: |\n  ok\n').roots[0].value, 'ok\n')
 })
