@@ -102,6 +102,15 @@ internal static class DesktopTest
         await WaitFor(window, "document.querySelector('#menu').matches(':popover-open')");
         await window.View.ExecuteScriptAsync("document.querySelector('#menu button:nth-child(2)').click()");
         await WaitFor(window, "document.querySelector('#name').textContent === '未命名.json'");
+        await window.View.ExecuteScriptAsync(@"
+            const count = document.querySelectorAll('.tab').length;
+            for (let i = 0; i < count; i++) {
+                document.querySelector('.tab[data-active=true] .close').click();
+            }
+            document.querySelector('#new').click();");
+        await WaitFor(window, "document.querySelectorAll('.tab').length === 2 && document.querySelector('#name').textContent === '未命名 2.yaml'");
+        await window.View.ExecuteScriptAsync("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',ctrlKey:true}))");
+        await WaitFor(window, "document.querySelector('#name').textContent === '未命名.yaml'");
         File.Delete(json);
         File.Delete(text);
         Directory.Delete(folder);

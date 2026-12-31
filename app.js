@@ -55,10 +55,10 @@ function indentation(width) {
   return [indentUnit.of(' '.repeat(width)), EditorState.tabSize.of(width)]
 }
 
-function load(text, name, path = '') {
+function load(text, name, path = '', replaceBlank = true) {
   const existing = path && tabs.find(tab => tab.path.toLowerCase() === path.toLowerCase())
   if (existing) return activate(existing)
-  if (active?.placeholder && !active.dirty && tabs.length === 1) tabs.pop()
+  if (replaceBlank && active?.placeholder && tabs.length === 1) tabs.pop()
   const bom = text.startsWith('\uFEFF') ? '\uFEFF' : ''
   const tab = {name, path, type:fileType(name), bom, eol:text.includes('\r\n') ? '\r\n' : '\n', indent:indentWidth(text)}
   tab.state = EditorState.create({
@@ -81,7 +81,7 @@ function load(text, name, path = '') {
 function newFile(ext = 'yaml') {
   let name = '未命名.' + ext
   for (let i = 2; tabs.some(t => t.name === name); i++) name = '未命名 ' + i + '.' + ext
-  load('', name)
+  load('', name, '', false)
 }
 
 function activate(tab) {
